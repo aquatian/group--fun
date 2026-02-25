@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>群宇宙系统</title>
+
+<style>
+body{
+font-family: Arial;
+background:#0f172a;
+color:white;
+text-align:center;
+padding:40px;
+}
+
+button{
+padding:12px 20px;
+margin:10px;
+border:none;
+border-radius:10px;
+font-size:16px;
+cursor:pointer;
+}
+
+.card{
+margin-top:30px;
+padding:30px;
+background:linear-gradient(135deg,#1e293b,#0f172a);
+border-radius:16px;
+display:inline-block;
+min-width:320px;
+max-width:420px;
+text-align:left;
+box-shadow:0 10px 30px rgba(0,0,0,0.5);
+}
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+
+<body>
+
+<h1>🌌 群宇宙系统</h1>
+
+<button onclick="today()">今日黄历</button>
+<button onclick="buff()">今日Buff</button>
+<button onclick="relation()">群友关系</button>
+<button onclick="complain()">今日吐槽</button>
+<button onclick="resetName()">改昵称</button>
+<button onclick="saveCard()">生成截图卡片</button>
+<div class="card" id="result">点击按钮开始</div>
+
+<script>
+function saveCard() {
+
+const card = document.getElementById("result")
+
+html2canvas(card).then(canvas => {
+
+  const link = document.createElement("a")
+  link.download = "今日摸鱼宇宙.png"
+  link.href = canvas.toDataURL()
+  link.click()
+
+})
+
+}
+// ====== 第二版：同一天固定 + 每个人不同 ======
+
+// 取“今天”的字符串（本地日期）
+function getDateKey(){
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+
+// 简单 hash -> 32位整数（可重复、稳定）
+function hash32(str){
+  let h = 2166136261;
+  for(let i=0;i<str.length;i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+// 线性同余随机（LCG）
+function makeRng(seedStr){
+  let s = hash32(seedStr) || 1;
+  return function(){
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296; // 0~1
+  }
+}
+
+function pick(arr, rng){
+  return arr[Math.floor(rng()*arr.length)];
+}
+
+function pickTwoStable(arr, rng){
+  const a = pick(arr, rng);
+  let b = pick(arr, rng);
+  let guard = 0;
+  while(b === a && guard < 10){
+    b = pick(arr, rng);
+    guard++;
+  }
+  return [a,b];
+}
+
+const yiList=[
+"摸鱼",
+"喝点甜的",
+"晒太阳",
+"散步",
+"听歌",
+"慢慢来",
+"发呆"
+]
+
+yiList.push(
+  ..."摸鱼三分钟,假装很忙,刷新消息,站起来走两步,打开待办但不动,喝水,看窗外,整理桌面,回复一个不重要的消息,打开音乐,轻轻叹气,给自己鼓励一句,偷看时间,假装思考人生,研究午饭,计划下班后吃什么,给同事发一个表情包,伸懒腰,刷一条短视频,把事情往后放一点"
+    .split(",")
+);
+
+const jiList=[
+"突然努力",
+"情绪内耗",
+"和人争论",
+"熬夜",
+"做重大决定"
+]
+
+jiList.push(
+  ..."认真工作太久,突然卷起来,主动接任务,打开复杂文档,和领导对视,试图改变世界,过度解释,把事情想太多,看工作群太久,给自己加压,过度负责,想升职,证明自己,写很长的消息,和客户较真,试图高效一整天"
+    .split(",")
+);
+
+const buffList=[
+"运气+20%",
+"效率+15%",
+"社交+30%",
+"拖延+25%",
+"咖啡需求+40%",
+"摆烂指数+50%"
+]
+
+// —— 新增：黄历维度 ——
+const moodList = [
+  "缓慢流动","适合放空","轻微幸运","有点敏感","平静但有效",
+  "想偷懒的日子","适合收尾","适合开个小头","适合整理生活"
+];
+
+const placeList = [
+  "窗边","阳台","回家路上","床上","咖啡店角落","便利店门口","公园小路","厨房","洗手间镜子前"
+];
+
+const colorList = [
+  "蓝色","银灰","浅绿","米白","黑色","紫色","海盐白","雾霾蓝"
+];
+
+const actionList = [
+  "抬头看天空10秒","倒一杯水","出门走100步","拉伸2分钟","给自己一句鼓励",
+  "把手机放远一点","整理桌面一角","听一首歌","给朋友发个表情包"
+];
+
+// —— 新增：Buff维度 ——
+const statBuffList = [
+  "专注 +15%","运气 +20%","社交 +30%","效率 +10%","情绪稳定 +12%",
+  "灵感 +18%","行动力 +8%","自律 +5%","摆烂 +25%","拖延 +20%"
+];
+
+const triggerList = [
+  "晒到阳光","喝咖啡/茶","听音乐","出门走几步","洗个热水澡",
+  "把房间收拾一点","和人聊两句","写下3个要做的事","吃点甜的"
+];
+
+const sideEffectList = [
+  "副作用：容易想太多","副作用：会突然想睡","副作用：会忍不住刷手机",
+  "副作用：对别人更敏感","副作用：会莫名想整理","副作用：想吃零食"
+];
+
+// —— 新增：关系维度 ——
+const relationTypeList = [
+  "表情包盟友","深夜聊天联盟","互相吐槽搭子","沉默但默契",
+  "偶尔出现的熟人","快乐传染源","互相救火关系","温柔观察者","灵魂碰杯"
+];
+
+const relationSceneList = [
+  "凌晨1点的群聊","下班后的摸鱼","突然的深夜长文","一张截图引发的狂笑",
+  "一句“在吗”开始的故事","一次共同摆烂","一个表情包的相认"
+];
+
+const relationEventList = [
+  "今天可能会一起聊到人生","可能会互发奇怪表情包","会突然互相理解",
+  "会一起吐槽某件事","会出现短暂沉默但不尴尬","会被对方一句话治愈"
+];
+
+// ======================
+// 修饰词系统（省力但爆增花样）
+// ======================
+const preList = ["悄悄地 ", "高级地 ", "无罪地 ", "轻量地 ", "不解释地 ", "带点仪式感地 ", ""];
+const sufList = ["（5分钟就行）", "（别太用力）", "（会回血）", "（适合今天）", "（就一下下）", "", ""];
+
+// ======================
+// 今日黄历：句式模板
+// ======================
+const todayTitleTpl = [
+  "📜 群历 · {date}",
+  "📜 今日群历 · {date}",
+  "📜 群宇宙 · {date}"
+];
+
+const moodTpl = [
+  "{time}{flow}，{tone}",
+  "{tone}，{flow}",
+  "{flow}的一天：{tone}"
+];
+
+const timeWord = ["今天", "此刻", "这一天", "今天的空气里"];
+const flowWord = ["缓慢流动", "轻轻起伏", "略有雾气", "有点清澈", "有点粘稠", "带点风"];
+const toneWord = ["别急", "适合收尾", "适合开个小头", "适合放空", "适合轻轻推进", "适合照顾自己"];
+
+const groupObservationTpl = [
+  "系统观察：{obs}",
+  "宇宙观察：{obs}",
+  "今日提示：{obs}"
+];
+
+const obsWord = [
+  "大家可能都睡得有点晚",
+  "今天别把自己逼太紧",
+  "轻轻做事也算在前进",
+  "情绪可能更敏感一点",
+  "你会更在意‘被理解’"
+];
+
+obsWord.push(
+  ..."这个群的人今天可能都不太想工作,有人已经在心里下班了,今天适合一起假装努力,大家都在等下班,今天空气里有摸鱼的味道,可能会有人突然发疯,有人会开始吐槽工作,有人会分享奇怪的截图,这个群会突然活跃一下,有人已经开始计划吃什么"
+    .split(",")
+);
+
+const tagTpl = [
+  "标签：#{tag1} #{tag2}",
+  "标签：#{tag1} #{tag2} #{tag3}",
+  "标签：#{tag1} #{tag2}"
+];
+
+const tagWord = ["慢", "摆烂", "社交", "专注", "治愈", "收尾", "开头", "清醒", "柔软"];
+
+// ======================
+// Buff：句式模板 + 属性系统
+// ======================
+const buffTitleTpl = [
+  "🪄 今日 Buff",
+  "🪄 现实 Buff · 今日",
+  "🪄 今日增益"
+];
+
+const buffStatPool = [
+  "专注 +{p}%", "运气 +{p}%", "社交 +{p}%", "效率 +{p}%",
+  "灵感 +{p}%", "行动力 +{p}%", "情绪稳定 +{p}%",
+  "拖延 +{p}%", "刷手机冲动 +{p}%", "咖啡需求 +{p}%"
+];
+
+const triggerTpl = [
+  "触发条件：⚡ {trigger}",
+  "触发方式：⚡ {trigger}",
+  "开启方式：⚡ {trigger}"
+];
+
+const triggerWord = [
+  "晒到阳光", "喝一口咖啡/茶", "听一首歌", "出门走100步",
+  "洗个热水澡", "整理桌面一角", "给人发一句话", "关掉一个App"
+];
+
+const sideEffectTpl = [
+  "副作用：{side}",
+  "副作用：{side}",
+  "注意：{side}"
+];
+
+const sideWord = [
+  "容易想太多", "会突然想睡", "会忍不住刷信息流",
+  "对别人更敏感", "想吃点甜的", "想清空待办"
+];
+
+// ======================
+// 关系：三段式模板（类型+动态+结局）
+// ======================
+const relTitleTpl = [
+  "🔮 群友关系",
+  "🔮 今日关系报告",
+  "🔮 群内连线"
+];
+
+const relTypePool = [
+  "表情包盟友", "深夜聊天联盟", "互相吐槽搭子", "沉默但默契",
+  "偶尔出现的熟人", "快乐传染源", "互相救火关系", "温柔观察者", "灵魂碰杯"
+];
+
+const relDynamicTpl = [
+  "动态：{dyn}",
+  "动态：{dyn}",
+  "动态：{dyn}"
+];
+
+const dynWord = [
+  "更容易互相理解", "容易一句话就笑", "会突然聊到人生",
+  "会沉默但不尴尬", "容易互相照顾", "会互相吐槽世界"
+];
+
+relTypePool.push(
+  ..."摸鱼战友,吐槽同盟,假装努力伙伴,精神同事,表情包同事,下班倒计时联盟,会议受害者联盟,打工共情体,沉默但互懂,工作倦怠搭子,摸鱼观察员,精神离职伙伴"
+    .split(",")
+);
+
+dynWord.push(
+  ..."今天可能会一起吐槽,会互相发离谱截图,会互相安慰,会突然聊到人生,会同时想辞职,会在群里沉默围观,会发一个很准的表情包,会互相理解今天不想努力,会一起倒数下班"
+    .split(",")
+);
+
+const relEndingTpl = [
+  "结局：{end}",
+  "结局：{end}",
+  "结局：{end}"
+];
+
+const endWord = [
+  "以一个表情包收尾", "突然变成认真模式", "各自安静但心里有光",
+  "聊完反而更轻松", "一起摆烂一会儿", "互相送一句祝福"
+];
+
+const relAdviceTpl = [
+  "相处建议：{adv}",
+  "相处建议：{adv}",
+  "相处建议：{adv}"
+];
+
+const advWord = [
+  "轻轻互动就好", "别逼对方输出", "发一条就收手", "别认真较劲",
+  "可以主动一点点", "今天适合温柔一点"
+];
+
+const buffFixedPool = [
+  "摸鱼效率 +30%",
+  "被领导发现概率 -15%",
+  "下班期待 +40%",
+  "专注 10分钟 +20%",
+  "摆烂合法性 +50%",
+  "会议抗性 +25%",
+  "社交耐力 +15%",
+  "精神续航 +10%",
+  "咖啡需求 +35%",
+  "下班倒计时 +60%"
+];
+
+// ======================
+// 主题包（决定“风格”）
+// ======================
+const THEMES = [
+  {
+    name: "现实打工包",
+    weight: 5,
+    yiExtra: ["开个小窗口摸鱼", "把待办切成一小块", "先做最轻的那件事", "关掉工作消息5分钟"],
+    jiExtra: ["在群里立flag", "打开邮箱太久", "和同事硬刚", "把自己逼到极限"],
+    obsExtra: ["今天别把‘效率’当成唯一价值", "做一点也算做了", "别拿别人节奏绑架自己"]
+  },
+  {
+    name: "治愈慢慢来包",
+    weight: 4,
+    yiExtra: ["晒太阳", "散步", "喝热水", "拉伸2分钟", "看一眼天空"],
+    jiExtra: ["反复内耗", "逼自己马上开心", "硬扛不休息", "和自己较劲"],
+    obsExtra: ["今天适合先照顾自己", "慢一点没关系", "把呼吸放回身体里"]
+  },
+  {
+    name: "群友搞笑包",
+    weight: 3,
+    yiExtra: ["在群里丢个表情包", "说一句‘我摆了’", "假装认真三分钟", "分享一个离谱小事"],
+    jiExtra: ["装作很懂", "太清醒", "不合群地努力", "把话说满"],
+    obsExtra: ["今天群里可能会有人突然发疯", "别怕，你不是一个人", "笑一下就过了"]
+  }
+];
+
+// ======================
+// 今日吐槽 V2（组合生成，花样很多）
+// ======================
+const complainStart = [
+  "今天的工作像", "此刻的我像", "打工人的灵魂已经", "我现在的状态像",
+  "我的KPI像", "这个会议像", "这个需求像", "我的待办像"
+];
+
+const complainThing = [
+  "一台旧电脑", "一团雾", "一块潮湿的面包", "一条加载到99%的进度条",
+  "一个无限循环", "一个打不开的Excel", "一个永远不回的消息", "一杯冷掉的咖啡",
+  "一个被反复改的PPT", "一只没电的鼠标", "一个假装有用的日报", "一个永动机（但永动的是疲惫）"
+];
+
+const complainMid = [
+  "缓慢崩溃", "逐渐透明", "在等待下班", "悄悄摆烂", "被掏空", "进入省电模式",
+  "脑子在转但不多", "精神已离职", "心在摸鱼", "像在演正常人"
+];
+
+const complainEnd = [
+  "但问题不大", "不过还能活", "算了明天再说", "先喝水", "先摸鱼", "先装忙",
+  "等下班救我", "我选择微笑", "我选择沉默", "我选择把它放进‘以后再说’"
+];
+
+const complainExtra = [
+  "（别问，问就是需求又改了）",
+  "（已读不回是我的新美德）",
+  "（认真两分钟就算努力过了）",
+  "（我不是懒，我是在蓄力）",
+  "（今天不适合当一个强者）",
+  "（你也辛苦了，真的）",
+  ""
+];
+
+// 生成吐槽：同一天同一人固定
+function complain(){
+  const dateKey = getDateKey();
+  const userKey = getUserKey();
+  const rngUser = makeRng("USER|COMPLAIN|" + dateKey + "|" + userKey);
+
+  const s = pickR(complainStart, rngUser);
+  const t = pickR(complainThing, rngUser);
+  const m = pickR(complainMid, rngUser);
+  const e = pickR(complainEnd, rngUser);
+  const x = pickR(complainExtra, rngUser);
+
+  // 小概率“神谕吐槽”（同一天固定）
+  let oracle = "";
+  const roll = rngUser();
+  if (roll < 0.06) oracle = "🧿 神谕：今天不宜努力过头，宜装作很忙。";
+  else if (roll < 0.10) oracle = "💎 神谕：你已经很努力了，剩下的交给下班。";
+
+  document.getElementById("result").innerHTML = `
+    <h2>💬 今日吐槽</h2>
+    <div><b>${userKey}</b> · ${dateKey}</div>
+    <br>
+    <div style="font-size:18px; line-height:1.6;">
+      ${s} <b>${t}</b>，<b>${m}</b>，${e} ${x}
+    </div>
+    ${oracle ? `<br><div>${oracle}</div>` : ""}
+  `;
+}
+
+// ======================
+// 模板引擎 + 随机工具
+// ======================
+
+// ======================
+// V2 稳定随机：同一天固定 + 每人不同
+// ======================
+
+function getDateKey(){
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+
+function hash32(str){
+  let h = 2166136261;
+  for(let i=0;i<str.length;i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function makeRng(seedStr){
+  let s = hash32(seedStr) || 1;
+  return function(){
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296; // 0~1
+  }
+}
+
+function pickR(arr, rng){
+  return arr[Math.floor(rng()*arr.length)];
+}
+
+function pickNR(arr, n, rng){
+  const copy = arr.slice();
+  const out = [];
+  n = Math.min(n, copy.length);
+  for(let i=0;i<n;i++){
+    const idx = Math.floor(rng()*copy.length);
+    out.push(copy.splice(idx,1)[0]);
+  }
+  return out;
+}
+
+function getUserKey(){
+  let name = localStorage.getItem("groupUserName_v2");
+  if(!name){
+    name = prompt("给自己起个昵称（用于每日固定结果）") || "匿名摸鱼人";
+    name = name.trim() || "匿名摸鱼人";
+    localStorage.setItem("groupUserName_v2", name);
+  }
+  return name;
+}
+
+function resetName(){
+  localStorage.removeItem("groupUserName_v2");
+  alert("已清除昵称，下次会重新询问～");
+}
+
+// 0~1
+function r() { return Math.random(); }
+
+function pick(arr) {
+  return arr[Math.floor(r() * arr.length)];
+}
+
+function pickN(arr, n) {
+  const copy = arr.slice();
+  const out = [];
+  n = Math.min(n, copy.length);
+  for (let i = 0; i < n; i++) {
+    const idx = Math.floor(r() * copy.length);
+    out.push(copy.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+// 小型模板：把 "{key}" 替换为 ctx[key]（ctx[key] 可以是数组或字符串或函数）
+function render(template, ctx) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => {
+    const v = ctx[key];
+    if (typeof v === "function") return String(v());
+    if (Array.isArray(v)) return String(pick(v));
+    return (v === undefined || v === null) ? "" : String(v);
+  });
+}
+
+// 主题包：按权重抽主题（权重越大越容易被选中）
+function pickTheme(themes) {
+  const total = themes.reduce((s, t) => s + (t.weight || 1), 0);
+  let x = r() * total;
+  for (const t of themes) {
+    x -= (t.weight || 1);
+    if (x <= 0) return t;
+  }
+  return themes[themes.length - 1];
+}
+
+// 修饰：前缀/后缀包裹一句话
+function decorate(text, prefixList, suffixList) {
+  const pre = pick(prefixList);
+  const suf = pick(suffixList);
+  // pre/suf 里允许是空字符串
+  return `${pre}${text}${suf}`;
+}
+
+// —— 小工具：抽不重复两条 ——
+function pickTwo(arr){
+  const a = arr[Math.floor(Math.random()*arr.length)];
+  let b = arr[Math.floor(Math.random()*arr.length)];
+  while(b === a) b = arr[Math.floor(Math.random()*arr.length)];
+  return [a,b];
+}
+
+function today(){
+  const dateKey = getDateKey();
+  const userKey = getUserKey();
+
+  // 群共享（全群同一天一致）
+  const rngGroup = makeRng("GROUP|TODAY|" + dateKey);
+  const theme = pickTheme(THEMES); // 主题本身随机，但我们让它“群共享固定”
+  // 为了主题也固定：用 rngGroup 重新挑一次主题
+  const themeFixed = (function(){
+    const total = THEMES.reduce((s,t)=>s+(t.weight||1),0);
+    let x = rngGroup()*total;
+    for(const t of THEMES){
+      x -= (t.weight||1);
+      if(x<=0) return t;
+    }
+    return THEMES[THEMES.length-1];
+  })();
+
+  // 个人专属（同一天同一人固定）
+  const rngUser = makeRng("USER|TODAY|" + dateKey + "|" + userKey);
+
+  const yiPool = yiList.concat(themeFixed.yiExtra || []);
+  const jiPool = jiList.concat(themeFixed.jiExtra || []);
+  const obsPool = obsWord.concat(themeFixed.obsExtra || []);
+
+  const [yi1, yi2] = pickNR(yiPool, 2, rngUser);
+  const [ji1, ji2] = pickNR(jiPool, 2, rngUser);
+
+  // 群共享气场/观察
+  const ctxGroup = {
+    date: dateKey,
+    time: timeWord,
+    flow: flowWord,
+    tone: toneWord,
+    obs: obsPool,
+    tag1: tagWord, tag2: tagWord, tag3: tagWord
+  };
+
+  const title = render(pickR(todayTitleTpl, rngGroup), ctxGroup);
+  const moodLine = render(pickR(moodTpl, rngGroup), ctxGroup);
+  const obsLine = render(pickR(groupObservationTpl, rngGroup), ctxGroup);
+  const tags = render(pickR(tagTpl, rngGroup), ctxGroup);
+
+  // 个人幸运槽位
+  const color = (typeof colorList !== "undefined") ? pickR(colorList, rngUser) : pickR(["蓝色","银灰","米白"], rngUser);
+  const place = (typeof placeList !== "undefined") ? pickR(placeList, rngUser) : pickR(["窗边","床上","回家路上"], rngUser);
+  const action = (typeof actionList !== "undefined") ? pickR(actionList, rngUser) : pickR(["抬头看天空10秒","倒一杯水","走100步"], rngUser);
+
+  // 装饰宜/忌（个人固定）
+  const yiLine1 = decorate(yi1, preList, sufList);
+  const yiLine2 = decorate(yi2, preList, sufList);
+  const jiLine1 = decorate(ji1, ["尽量别 ", "小心 ", "今天不太适合 ", ""], ["（会掉血）", "（容易烦）", "", "" ]);
+  const jiLine2 = decorate(ji2, ["尽量别 ", "小心 ", "今天不太适合 ", ""], ["（会掉血）", "（容易烦）", "", "" ]);
+
+  // 群共享“掉落”（全群一致，截图更有群魂）
+  let drop = "";
+  const roll = rngGroup();
+  if (roll < 0.03) drop = "💎 群掉落：『免内耗券』×1（今天内耗一次可无效）";
+  else if (roll < 0.06) drop = "🏅 群掉落：『今日欧皇气场』（大家都更容易笑出来）";
+  else if (roll < 0.09) drop = "🧿 群掉落：『摸鱼结界』（认真会被反噬）";
+
+  document.getElementById("result").innerHTML = `
+    <h2>${title}</h2>
+    <div>主题包（全群）：<b>${themeFixed.name}</b></div>
+    <br>
+    <div>今日气场（全群）：<b>${moodLine}</b></div>
+    <div>${obsLine}</div>
+    <br>
+    <div><b>${userKey}</b> 的今日指引：</div>
+    <div>宜：✅ ${yiLine1}<br>✅ ${yiLine2}</div>
+    <div style="margin-top:8px;">忌：⛔ ${jiLine1}<br>⛔ ${jiLine2}</div>
+    <br>
+    <div>幸运颜色：🎨 ${color}</div>
+    <div>幸运地点：📍 ${place}</div>
+    <div>开运动作：🧩 ${action}</div>
+    <br>
+    <div>${tags}</div>
+    ${drop ? `<br><div>${drop}</div>` : ""}
+  `;
+}
+
+function buff(){
+  const dateKey = getDateKey();
+  const userKey = getUserKey();
+  const rngUser = makeRng("USER|BUFF|" + dateKey + "|" + userKey);
+
+  const themeFixed = (function(){
+    const rngGroup = makeRng("GROUP|THEME|" + dateKey);
+    const total = THEMES.reduce((s,t)=>s+(t.weight||1),0);
+    let x = rngGroup()*total;
+    for(const t of THEMES){
+      x -= (t.weight||1);
+      if(x<=0) return t;
+    }
+    return THEMES[THEMES.length-1];
+  })();
+
+  // 三条属性固定（5~40%）
+  const statsTpl = pickNR(buffStatPool, 3, rngUser);
+  const stats = statsTpl.map(tpl => render(tpl, { p: () => Math.floor(5 + rngUser()*36) }));
+  const [main, sub, hidden] = stats;
+
+  const trigger = render(pickR(triggerTpl, rngUser), { trigger: triggerWord });
+  const side = render(pickR(sideEffectTpl, rngUser), { side: sideWord });
+
+  const flavor =
+    themeFixed.name.includes("治愈") ? "🌿 氛围：今天适合温柔摆烂（合法）。" :
+    themeFixed.name.includes("打工") ? "🧠 氛围：把大事切小，你会更顺。" :
+    "😈 氛围：今天适合幽默地活着。";
+
+  // 额外固定Buff（如果你加了 buffFixedPool）
+  const extra = (typeof buffFixedPool !== "undefined") ? `🎁 额外Buff：${pickR(buffFixedPool, rngUser)}` : "";
+
+  // 稀有Buff（个人固定）
+  let rare = "";
+  const roll = rngUser();
+  if (roll < 0.04) rare = "🌈 稀有Buff：『小幸运+1』—— 会出现在很普通的小事里。";
+  else if (roll < 0.07) rare = "✨ 稀有Buff：『开工加成』—— 你只要开始，就会滚起来。";
+  else if (roll < 0.10) rare = "🫧 稀有Buff：『安静护盾』—— 今天更不容易被影响。";
+
+  document.getElementById("result").innerHTML = `
+    <h2>${pickR(buffTitleTpl, rngUser)}</h2>
+    <div><b>${userKey}</b> · ${dateKey}</div>
+    <div>主题包（全群）：<b>${themeFixed.name}</b></div>
+    <br>
+    <div>主Buff：✨ <b>${main}</b></div>
+    <div>副Buff：➕ ${sub}</div>
+    <div>隐藏Buff：🫧 ${hidden}</div>
+    ${extra ? `<br><div>${extra}</div>` : ""}
+    <br><br>
+    <div>${trigger}</div>
+    <div>${side}</div>
+    <br>
+    <div>${flavor}</div>
+    ${rare ? `<br><div>${rare}</div>` : ""}
+  `;
+}
+
+function relation(){
+  const dateKey = getDateKey();
+
+  const a = prompt("第一个人（昵称）");
+  if(!a) return;
+  const b = prompt("第二个人（昵称）");
+  if(!b) return;
+
+  // 规范化 + 排序，确保 A×B 与 B×A 一样
+  const A = a.trim() || "A";
+  const B = b.trim() || "B";
+  const [n1, n2] = [A, B].sort((x,y)=>x.localeCompare(y, 'zh-Hans-CN'));
+
+  const rngPair = makeRng("PAIR|REL|" + dateKey + "|" + n1 + "|" + n2);
+
+  const themeFixed = (function(){
+    const rngGroup = makeRng("GROUP|THEME|" + dateKey);
+    const total = THEMES.reduce((s,t)=>s+(t.weight||1),0);
+    let x = rngGroup()*total;
+    for(const t of THEMES){
+      x -= (t.weight||1);
+      if(x<=0) return t;
+    }
+    return THEMES[THEMES.length-1];
+  })();
+
+  const type = pickR(relTypePool, rngPair);
+  const dynamic = render(pickR(relDynamicTpl, rngPair), { dyn: dynWord });
+  const ending = render(pickR(relEndingTpl, rngPair), { end: endWord });
+  const advice = render(pickR(relAdviceTpl, rngPair), { adv: advWord });
+  const score = Math.floor(50 + rngPair()*50);
+
+  let drop = "";
+  const roll = rngPair();
+  if (roll < 0.04) drop = "💎 稀有：你们今天很容易互相治愈。";
+  else if (roll < 0.08) drop = "🪄 彩蛋：今天更适合一句话，不适合长解释。";
+  else if (roll < 0.12) drop = "🧃 彩蛋：你们的‘摸鱼同步率’会很高。";
+
+  document.getElementById("result").innerHTML = `
+    <h2>${pickR(relTitleTpl, rngPair)}</h2>
+    <div>${dateKey} · 主题包（全群）：<b>${themeFixed.name}</b></div>
+    <br>
+    <div><b>${A}</b> × <b>${B}</b></div>
+    <br>
+    <div>关系类型：🧷 <b>${type}</b></div>
+    <div>默契值：📈 <b>${score}</b>%</div>
+    <div>${dynamic}</div>
+    <div>${ending}</div>
+    <div>${advice}</div>
+    ${drop ? `<br><div>${drop}</div>` : ""}
+  `;
+}
+
+function getUserKey(){
+  let name = localStorage.getItem("groupUserName");
+  if(!name){
+    name = prompt("给自己起个昵称（用于每日固定结果）") || "匿名光之子";
+    localStorage.setItem("groupUserName", name);
+  }
+  return name.trim();
+}
+
+</script>
+
+</body>
+</html>
